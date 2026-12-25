@@ -1,0 +1,6 @@
+{
+  "name": "AI Study Flow",
+  "description": "AI Study Flow & Smart Assistant with study tasks, Gemini study planner, Pomodoro timer, voice wake/sleep background service, Hindi/Hinglish TTS, accessibility & notification tools, CameraX, and battery announcer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

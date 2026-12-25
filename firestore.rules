@@ -1,0 +1,153 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    // --- Schema Validators ---
+    function isValidTask(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.subject is string && data.subject.size() <= 80 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+             data.priority in ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] &&
+             data.completed is bool &&
+             (!('dueDateLabel' in data) || (data.dueDateLabel is string && data.dueDateLabel.size() <= 40)) &&
+             data.estimatedMinutes is int && data.estimatedMinutes >= 5 && data.estimatedMinutes <= 600 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStudyPlan(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.subjects is string && data.subjects.size() >= 1 && data.subjects.size() <= 500 &&
+             data.examDate is string && data.examDate.size() >= 1 && data.examDate.size() <= 40 &&
+             data.dailyHours is number && data.dailyHours >= 0.5 && data.dailyHours <= 16 &&
+             data.scheduleSummary is string && data.scheduleSummary.size() >= 1 && data.scheduleSummary.size() <= 600 &&
+             data.planType in ['DAILY', 'WEEKLY'] &&
+             data.items is list && data.items.size() <= 40 &&
+             (data.items.size() == 0 || data.items[0] is string) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAlarm(data, userId) {
+      return data.userId == userId &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 100 &&
+             data.hour is int && data.hour >= 0 && data.hour <= 23 &&
+             data.minute is int && data.minute >= 0 && data.minute <= 59 &&
+             data.enabled is bool &&
+             data.triggerAtMillis is int && data.triggerAtMillis >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId == userId &&
+             data.role in ['user', 'model'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 12000 &&
+             data.mode in ['STUDY', 'CODING', 'VOICE'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- User-Scoped Subcollections ---
+    match /users/{userId}/tasks/{taskId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(taskId);
+      allow create: if isOwner(userId) &&
+                       isValidId(taskId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'subject', 'priority', 'completed', 'estimatedMinutes', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'subject', 'notes', 'priority', 'completed', 'dueDateLabel', 'estimatedMinutes', 'createdAt', 'updatedAt']) &&
+                       isValidTask(incoming(), userId);
+      allow update: if isValidTask(incoming(), userId) &&
+                       isOwner(userId) &&
+                       isValidId(taskId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'notes', 'priority', 'completed', 'dueDateLabel', 'estimatedMinutes', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(taskId);
+    }
+
+    match /users/{userId}/studyPlans/{planId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(planId);
+      allow create: if isOwner(userId) &&
+                       isValidId(planId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'subjects', 'examDate', 'dailyHours', 'scheduleSummary', 'planType', 'items', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'subjects', 'examDate', 'dailyHours', 'scheduleSummary', 'planType', 'items', 'createdAt', 'updatedAt']) &&
+                       isValidStudyPlan(incoming(), userId);
+      allow update: if isValidStudyPlan(incoming(), userId) &&
+                       isOwner(userId) &&
+                       isValidId(planId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subjects', 'examDate', 'dailyHours', 'scheduleSummary', 'planType', 'items', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(planId);
+    }
+
+    match /users/{userId}/alarms/{alarmId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(alarmId);
+      allow create: if isOwner(userId) &&
+                       isValidId(alarmId) &&
+                       incoming().keys().hasAll(['userId', 'label', 'hour', 'minute', 'enabled', 'triggerAtMillis', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'label', 'hour', 'minute', 'enabled', 'triggerAtMillis', 'createdAt', 'updatedAt']) &&
+                       isValidAlarm(incoming(), userId);
+      allow update: if isValidAlarm(incoming(), userId) &&
+                       isOwner(userId) &&
+                       isValidId(alarmId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['label', 'hour', 'minute', 'enabled', 'triggerAtMillis', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(alarmId);
+    }
+
+    match /users/{userId}/chatMessages/{messageId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(messageId);
+      allow create: if isOwner(userId) &&
+                       isValidId(messageId) &&
+                       incoming().keys().hasAll(['userId', 'role', 'text', 'mode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'role', 'text', 'mode', 'createdAt', 'updatedAt']) &&
+                       isValidChatMessage(incoming(), userId);
+      allow update: if isValidChatMessage(incoming(), userId) &&
+                       isOwner(userId) &&
+                       isValidId(messageId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().role == existing().role &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['text', 'mode', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(messageId);
+    }
+  }
+}

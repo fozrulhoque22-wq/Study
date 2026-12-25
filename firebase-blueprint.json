@@ -1,0 +1,88 @@
+{
+  "entities": {
+    "StudyTask": {
+      "title": "StudyTask",
+      "description": "User-authored study task with subject, priority, estimated focus duration, and completion state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "title": { "type": "string", "description": "Task title (1..160 chars)" },
+        "subject": { "type": "string", "description": "Academic subject label (0..80 chars)" },
+        "notes": { "type": "string", "description": "Optional study notes (0..1000 chars)" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"] },
+        "completed": { "type": "boolean", "description": "Whether the task is finished" },
+        "dueDateLabel": { "type": "string", "description": "Optional due date text (0..40 chars)" },
+        "estimatedMinutes": { "type": "integer", "description": "Estimated study duration (5..600)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update" }
+      },
+      "required": ["userId", "title", "subject", "priority", "completed", "estimatedMinutes", "createdAt", "updatedAt"]
+    },
+    "StudyPlan": {
+      "title": "StudyPlan",
+      "description": "AI-generated daily or weekly study schedule stored for the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "subjects": { "type": "string" },
+        "examDate": { "type": "string" },
+        "dailyHours": { "type": "number" },
+        "scheduleSummary": { "type": "string" },
+        "planType": { "type": "string", "enum": ["DAILY", "WEEKLY"] },
+        "items": { "type": "array", "description": "Bounded list (<=40) of formatted schedule blocks" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "subjects", "examDate", "dailyHours", "scheduleSummary", "planType", "items", "createdAt", "updatedAt"]
+    },
+    "StudyAlarm": {
+      "title": "StudyAlarm",
+      "description": "Scheduled study or focus alarm persisted across sessions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "label": { "type": "string" },
+        "hour": { "type": "integer" },
+        "minute": { "type": "integer" },
+        "enabled": { "type": "boolean" },
+        "triggerAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "label", "hour", "minute", "enabled", "triggerAtMillis", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Conversation turn with AI Study Flow assistant in Study, Coding, or Voice mode.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "text": { "type": "string" },
+        "mode": { "type": "string", "enum": ["STUDY", "CODING", "VOICE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "text", "mode", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/StudyTask" },
+      "description": "Per-user study tasks"
+    },
+    "/users/{userId}/studyPlans/{planId}": {
+      "schema": { "$ref": "#/entities/StudyPlan" },
+      "description": "Per-user Gemini-generated daily and weekly study plans"
+    },
+    "/users/{userId}/alarms/{alarmId}": {
+      "schema": { "$ref": "#/entities/StudyAlarm" },
+      "description": "Per-user scheduled study alarms"
+    },
+    "/users/{userId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Per-user AI chat & coding assistant history"
+    }
+  }
+}
