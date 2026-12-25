@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AssistantPreferences
 import com.example.data.ChatMessage
 import com.example.data.ChatMode
+import com.example.data.CompanionPersona
 import com.example.data.GeminiRepository
 import com.example.data.GeneratedStudyPlan
 import com.example.data.PlanType
@@ -191,6 +192,7 @@ class AppViewModel(
         }
         viewModelScope.launch {
             _planGenerationState.value = UiState.Loading
+            AssistantStateBus.setThinking(true)
             try {
                 val model = preferences.value.preferredModel
                 val plan = geminiRepository.generateStudyPlan(
@@ -221,6 +223,8 @@ class AppViewModel(
             } catch (e: Exception) {
                 Log.e(TAG, "Study plan generation failed", e)
                 _planGenerationState.value = UiState.Error(e.localizedMessage ?: "Failed to generate study plan.")
+            } finally {
+                AssistantStateBus.setThinking(false)
             }
         }
     }
@@ -247,6 +251,7 @@ class AppViewModel(
             _isChatSending.value = true
             _chatError.value = null
             _streamingReply.value = ""
+            AssistantStateBus.setThinking(true)
 
             studyRepository.addChatMessage(currentUserId, "user", clean, mode)
                 .onFailure { Log.w(TAG, "Failed to persist user chat message", it) }
@@ -262,7 +267,7 @@ class AppViewModel(
                     history = history,
                     userMessage = clean,
                     mode = mode,
-                    preferredModel = preferences.value.preferredModel,
+                    prefs = preferences.value,
                     screenContext = screenContext,
                     onPartial = { partial -> _streamingReply.value = partial },
                 )
@@ -281,6 +286,7 @@ class AppViewModel(
                 Log.e(TAG, "Chat generation failed", e)
                 _chatError.value = e.localizedMessage ?: "Could not get AI response."
             } finally {
+                AssistantStateBus.setThinking(false)
                 _streamingReply.value = null
                 _isChatSending.value = false
             }
@@ -336,6 +342,16 @@ class AppViewModel(
         viewModelScope.launch { settingsRepository.setSpeechRate(rate) }
     }
 
+    fun setVoicePitch(pitch: Float) {
+        TtsManager.setVoicePitch(pitch)
+        viewModelScope.launch { settingsRepository.setVoicePitch(pitch) }
+    }
+
+    fun setVoiceLocale(localeTag: String) {
+        TtsManager.setLocalePreference(localeTag)
+        viewModelScope.launch { settingsRepository.setVoiceLocale(localeTag) }
+    }
+
     fun setBatteryAnnouncerEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setBatteryAnnouncerEnabled(enabled) }
     }
@@ -348,12 +364,31 @@ class AppViewModel(
         viewModelScope.launch { settingsRepository.setNotificationReaderEnabled(enabled) }
     }
 
+    fun setPackageAlertsEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setPackageAlertsEnabled(enabled) }
+    }
+
     fun setPreferredModel(modelName: String) {
         viewModelScope.launch { settingsRepository.setPreferredModel(modelName) }
     }
 
     fun setWakeSleepPhrases(wake: String, sleep: String) {
-        viewModelScope.launch { settingsRepository.setWakeSleepPhrases(wake, sleep) }
+        viewModelScope.launch {
+            settingsRepository.setWakeSleepPhrases(wake, sleep)
+            _feedbackMessage.value = "Wake & sleep phrases saved"
+        }
+    }
+
+    fun setPersonaProfile(
+        companionName: String,
+        userNickname: String,
+        persona: CompanionPersona,
+        customNote: String,
+    ) {
+        viewModelScope.launch {
+            settingsRepository.setPersonaProfile(companionName, userNickname, persona, customNote)
+            _feedbackMessage.value = "${companionName.ifBlank { "Aiko" }} persona updated"
+        }
     }
 
     // --- Pomodoro / Focus Timer ---

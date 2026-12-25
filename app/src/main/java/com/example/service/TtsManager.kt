@@ -3,13 +3,15 @@ package com.example.service
 import android.content.Context
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import java.util.Locale
 
 private const val TAG = "TtsManager"
 
 /**
- * Natural Hindi / Hinglish Text-to-Speech manager with queued initialization support.
+ * Natural Hindi / Hinglish Text-to-Speech manager with live UtteranceProgressListener callbacks
+ * driving Aiko's talking & lip/wave animation state.
  */
 object TtsManager {
     @Volatile
@@ -21,6 +23,12 @@ object TtsManager {
     @Volatile
     private var speechRate: Float = 1.0f
 
+    @Volatile
+    private var voicePitch: Float = 1.08f
+
+    @Volatile
+    private var preferredLocaleTag: String = "hi-IN"
+
     private val pendingQueue = ArrayDeque<String>()
 
     fun ensureInitialized(context: Context) {
@@ -31,24 +39,32 @@ object TtsManager {
             tts = TextToSpeech(appCtx) { status ->
                 if (status == TextToSpeech.SUCCESS) {
                     val engine = tts ?: return@TextToSpeech
-                    val hindiLocale = Locale("hi", "IN")
-                    val indianEnglish = Locale("en", "IN")
-                    val result = when {
-                        isLocaleUsable(engine.setLanguage(hindiLocale)) -> "hi-IN"
-                        isLocaleUsable(engine.setLanguage(indianEnglish)) -> "en-IN"
-                        else -> {
-                            engine.setLanguage(Locale.getDefault())
-                            Locale.getDefault().toLanguageTag()
-                        }
-                    }
+                    applyLocaleInternal(engine, preferredLocaleTag)
                     engine.setSpeechRate(speechRate)
-                    engine.setPitch(1.0f)
+                    engine.setPitch(voicePitch)
+                    engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) {
+                            AssistantStateBus.setSpeaking(true)
+                        }
+
+                        override fun onDone(utteranceId: String?) {
+                            AssistantStateBus.setSpeaking(false)
+                        }
+
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) {
+                            AssistantStateBus.setSpeaking(false)
+                        }
+
+                        override fun onError(utteranceId: String?, errorCode: Int) {
+                            AssistantStateBus.setSpeaking(false)
+                        }
+                    })
                     ready = true
-                    Log.d(TAG, "TTS initialized with locale: $result")
+                    Log.d(TAG, "Aiko TTS initialized ($preferredLocaleTag, pitch=$voicePitch, rate=$speechRate)")
                     synchronized(pendingQueue) {
                         while (pendingQueue.isNotEmpty()) {
-                            val next = pendingQueue.removeFirst()
-                            speakInternal(next, flush = false)
+                            speakInternal(pendingQueue.removeFirst(), flush = false)
                         }
                     }
                 } else {
@@ -58,12 +74,34 @@ object TtsManager {
         }
     }
 
-    private fun isLocaleUsable(code: Int): Boolean =
-        code != TextToSpeech.LANG_MISSING_DATA && code != TextToSpeech.LANG_NOT_SUPPORTED
+    private fun applyLocaleInternal(engine: TextToSpeech, tag: String) {
+        val candidates = when (tag) {
+            "en-IN" -> listOf(Locale("en", "IN"), Locale("hi", "IN"), Locale.US)
+            "en-US" -> listOf(Locale.US, Locale("en", "IN"))
+            else -> listOf(Locale("hi", "IN"), Locale("en", "IN"), Locale.getDefault())
+        }
+        for (locale in candidates) {
+            val code = engine.setLanguage(locale)
+            if (code != TextToSpeech.LANG_MISSING_DATA && code != TextToSpeech.LANG_NOT_SUPPORTED) {
+                return
+            }
+        }
+        engine.setLanguage(Locale.getDefault())
+    }
 
     fun setSpeechRate(rate: Float) {
         speechRate = rate.coerceIn(0.6f, 1.6f)
         tts?.setSpeechRate(speechRate)
+    }
+
+    fun setVoicePitch(pitch: Float) {
+        voicePitch = pitch.coerceIn(0.75f, 1.45f)
+        tts?.setPitch(voicePitch)
+    }
+
+    fun setLocalePreference(tag: String) {
+        preferredLocaleTag = tag
+        tts?.let { if (ready) applyLocaleInternal(it, tag) }
     }
 
     fun speak(context: Context, text: String, flush: Boolean = true) {
@@ -85,17 +123,20 @@ object TtsManager {
         val engine = tts ?: return
         val params = Bundle()
         val mode = if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        engine.speak(text, mode, params, "studyflow_${System.currentTimeMillis()}")
+        AssistantStateBus.setSpeaking(true)
+        engine.speak(text, mode, params, "aiko_${System.currentTimeMillis()}")
     }
 
     fun stop() {
         tts?.stop()
+        AssistantStateBus.setSpeaking(false)
     }
 
     fun shutdown() {
         synchronized(this) {
             ready = false
             pendingQueue.clear()
+            AssistantStateBus.setSpeaking(false)
             tts?.stop()
             tts?.shutdown()
             tts = null

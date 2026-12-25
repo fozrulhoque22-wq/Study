@@ -20,10 +20,12 @@ import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Launch
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -68,6 +70,7 @@ fun ToolsScreen(
     val notifConnected by AssistantStateBus.notificationListenerConnected.collectAsStateWithLifecycle()
     val lastCaller by AssistantStateBus.lastCaller.collectAsStateWithLifecycle()
     val capturedNotifs by AssistantStateBus.capturedNotifications.collectAsStateWithLifecycle()
+    val packageEvents by AssistantStateBus.packageEvents.collectAsStateWithLifecycle()
     val eventLog by AssistantStateBus.eventLog.collectAsStateWithLifecycle()
 
     var appOrUrlQuery by remember { mutableStateOf("") }
@@ -227,6 +230,30 @@ fun ToolsScreen(
                             Text("Search")
                         }
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                val res = DeviceControlHelper.launchYouTube(context)
+                                viewModel.showFeedback(res.getOrElse { it.localizedMessage ?: "YouTube failed" })
+                            },
+                            modifier = Modifier.weight(1f).testTag("launch_youtube_button"),
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("YouTube")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val res = DeviceControlHelper.launchChrome(context, appOrUrlQuery)
+                                viewModel.showFeedback(res.getOrElse { it.localizedMessage ?: "Chrome failed" })
+                            },
+                            modifier = Modifier.weight(1f).testTag("launch_chrome_button"),
+                        ) {
+                            Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(if (appOrUrlQuery.isBlank()) "Chrome" else "Search Chrome")
+                        }
+                    }
                 }
             }
         }
@@ -301,13 +328,18 @@ fun ToolsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Text(
+                        text = "Note: Answer/decline actions depend on Android OS version and user-granted Phone permissions.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = {
                                 val res = DeviceControlHelper.answerIncomingCall(context)
                                 viewModel.showFeedback(res.getOrElse { it.localizedMessage ?: "Failed" })
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).testTag("answer_call_button"),
                         ) {
                             Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
@@ -315,14 +347,14 @@ fun ToolsScreen(
                         }
                         OutlinedButton(
                             onClick = {
-                                val res = DeviceControlHelper.endCurrentCall(context)
+                                val res = DeviceControlHelper.declineIncomingCall(context)
                                 viewModel.showFeedback(res.getOrElse { it.localizedMessage ?: "Failed" })
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).testTag("decline_call_button"),
                         ) {
                             Icon(Icons.Rounded.CallEnd, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("End Call")
+                            Text("Decline")
                         }
                     }
                 }
@@ -380,6 +412,37 @@ fun ToolsScreen(
                                     Icon(Icons.Rounded.VolumeUp, contentDescription = "Speak notification")
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Package Install / Uninstall Alerts
+        item {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.SystemUpdateAlt, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("App Install / Uninstall Alerts", style = MaterialTheme.typography.titleLarge)
+                    }
+                    if (packageEvents.isEmpty()) {
+                        Text(
+                            text = "No package changes logged while Aiko's background service was active.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        packageEvents.take(5).forEach { ev ->
+                            Text(
+                                text = "• $ev",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }

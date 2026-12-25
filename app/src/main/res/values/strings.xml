@@ -1,21 +1,21 @@
 <resources>
-    <string name="app_name">AI Study Flow</string>
-    <string name="accessibility_service_description">Reads on-screen study content and performs voice-requested tap, scroll, and typing actions when enabled by the user.</string>
-    <string name="notification_channel_assistant">Smart Assistant Service</string>
-    <string name="notification_channel_alarms">Study Flow Alarms &amp; Focus Timer</string>
-    <string name="assistant_notification_title">AI Study Flow Assistant</string>
+    <string name="app_name">Aiko Companion</string>
+    <string name="accessibility_service_description">Optional Aiko helper that reads on-screen text and performs voice-requested tap, scroll, and typing actions when enabled.</string>
+    <string name="notification_channel_assistant">Aiko Foreground Assistant</string>
+    <string name="notification_channel_alarms">Aiko Alarms &amp; Focus Timer</string>
+    <string name="assistant_notification_title">Aiko Companion</string>
     <string name="assistant_notification_online">Online — Listening for wake &amp; commands</string>
-    <string name="assistant_notification_offline">Offline — Standby (say wake word or tap Resume)</string>
+    <string name="assistant_notification_offline">Offline — Standby (say wake word or tap Toggle)</string>
     <string name="action_toggle_mode">Toggle Mode</string>
     <string name="action_stop_service">Stop</string>
     <string name="permission_screen_title">Permissions Setup</string>
-    <string name="settings_title">Assistant Settings</string>
-    <string name="nav_dashboard">Study</string>
+    <string name="settings_title">Aiko Persona &amp; Voice</string>
+    <string name="nav_dashboard">Aiko</string>
     <string name="nav_planner">Planner</string>
     <string name="nav_timer">Focus</string>
-    <string name="nav_assistant">AI Chat</string>
+    <string name="nav_assistant">Chat &amp; Code</string>
     <string name="nav_tools">Tools</string>
     <string name="sign_in_google">Sign in with Google</string>
     <string name="sign_out">Sign Out</string>
-    <string name="app_tagline">Your dark-mode AI study companion &amp; smart voice assistant</string>
+    <string name="app_tagline">Your caring 2D anime AI companion with Hinglish voice, study plans &amp; automation</string>
 </resources>

@@ -46,8 +46,9 @@ class AssistantService : Service() {
     private var speechRecognizer: SpeechRecognizer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var batteryReceiver: BatteryReceiver? = null
+    private var packageReceiver: PackageReceiver? = null
     private var currentMode: AssistantMode = AssistantMode.ONLINE
-    private var wakePhrase: String = "wake up"
+    private var wakePhrase: String = "hey aiko"
     private var sleepPhrase: String = "go offline"
     private var destroyed: Boolean = false
 
@@ -58,6 +59,7 @@ class AssistantService : Service() {
         ensureChannel()
         TtsManager.ensureInitialized(this)
         registerDynamicBatteryReceiver()
+        registerDynamicPackageReceiver()
         acquirePartialWakeLock()
 
         serviceScope.launch {
@@ -65,6 +67,8 @@ class AssistantService : Service() {
             wakePhrase = prefs.wakePhrase
             sleepPhrase = prefs.sleepPhrase
             TtsManager.setSpeechRate(prefs.speechRate)
+            TtsManager.setVoicePitch(prefs.voicePitch)
+            TtsManager.setLocalePreference(prefs.voiceLocale)
             currentMode = if (prefs.onlineMode) AssistantMode.ONLINE else AssistantMode.OFFLINE
             AssistantStateBus.setAssistantMode(currentMode)
             updateNotification()
@@ -77,7 +81,7 @@ class AssistantService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                TtsManager.speak(this, "Smart assistant band ho raha hai.")
+                TtsManager.speak(this, "Aiko standby par ja rahi hai. Take care!")
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -146,13 +150,13 @@ class AssistantService : Service() {
         updateNotification()
         if (target == AssistantMode.ONLINE) {
             if (announce) {
-                TtsManager.speak(this, "Online mode on hai. Main sun raha hoon.")
+                TtsManager.speak(this, "Haan dost, Aiko online hai! Bolo kya help chahiye?")
             }
             scheduleListenRestart(delayMs = 900L)
         } else {
             stopListening()
             if (announce) {
-                TtsManager.speak(this, "Offline standby mode active hai.")
+                TtsManager.speak(this, "Offline standby mode active hai. Zaroorat ho toh bula lena.")
             }
         }
     }
@@ -216,8 +220,15 @@ class AssistantService : Service() {
         }
 
         override fun onBeginningOfSpeech() {}
-        override fun onRmsChanged(rmsdB: Float) {}
+
+        override fun onRmsChanged(rmsdB: Float) {
+            // Normalize typical SpeechRecognizer rmsdB (-2..10) into 0f..1f for Aiko's wave rings
+            val normalized = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
+            AssistantStateBus.setVoiceRms(normalized)
+        }
+
         override fun onBufferReceived(buffer: ByteArray?) {}
+
         override fun onEndOfSpeech() {
             AssistantStateBus.setListening(false)
         }
@@ -254,7 +265,7 @@ class AssistantService : Service() {
             lower.contains(sleepPhrase) || lower.contains("sleep mode") || lower.contains("go offline") -> {
                 switchMode(AssistantMode.OFFLINE, announce = true)
             }
-            lower.contains(wakePhrase) || lower.contains("go online") -> {
+            lower.contains(wakePhrase) || lower.contains("go online") || lower.contains("wake up") -> {
                 switchMode(AssistantMode.ONLINE, announce = true)
             }
             lower.contains("battery") -> {
@@ -263,8 +274,17 @@ class AssistantService : Service() {
                 TtsManager.speak(this, "Abhi battery $percent percent hai aur phone $state.")
             }
             lower.contains("open youtube") -> {
-                DeviceControlHelper.openUrl(this, "https://www.youtube.com")
-                TtsManager.speak(this, "YouTube open kar raha hoon.")
+                DeviceControlHelper.launchYouTube(this)
+                TtsManager.speak(this, "YouTube open kar diya!")
+            }
+            lower.contains("open chrome") -> {
+                DeviceControlHelper.launchChrome(this)
+                TtsManager.speak(this, "Chrome open kar diya!")
+            }
+            lower.startsWith("search ") -> {
+                val query = raw.substringAfter(" ").trim()
+                DeviceControlHelper.launchChrome(this, query)
+                TtsManager.speak(this, "$query Chrome me search kar rahi hoon.")
             }
             lower.startsWith("open ") -> {
                 val target = raw.removePrefix("open ").removePrefix("Open ").trim()
@@ -273,11 +293,6 @@ class AssistantService : Service() {
                     this,
                     if (res.isSuccess) "$target open kar diya." else "$target app nahi mila.",
                 )
-            }
-            lower.startsWith("search ") -> {
-                val query = raw.substringAfter(" ").trim()
-                DeviceControlHelper.webSearch(this, query)
-                TtsManager.speak(this, "$query search kar raha hoon.")
             }
             lower.contains("read screen") || lower.contains("screen padho") -> {
                 val text = StudyAccessibilityService.instance?.readScreenContent().orEmpty()
@@ -296,8 +311,8 @@ class AssistantService : Service() {
             lower.contains("answer call") -> {
                 DeviceControlHelper.answerIncomingCall(this)
             }
-            lower.contains("end call") || lower.contains("cut call") -> {
-                DeviceControlHelper.endCurrentCall(this)
+            lower.contains("end call") || lower.contains("cut call") || lower.contains("decline call") -> {
+                DeviceControlHelper.declineIncomingCall(this)
             }
             lower.contains("read notifications") -> {
                 val top = AssistantStateBus.capturedNotifications.value.firstOrNull()
@@ -321,13 +336,25 @@ class AssistantService : Service() {
         batteryReceiver = receiver
     }
 
+    private fun registerDynamicPackageReceiver() {
+        if (packageReceiver != null) return
+        val receiver = PackageReceiver()
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addDataScheme("package")
+        }
+        ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        packageReceiver = receiver
+    }
+
     private fun acquirePartialWakeLock() {
         try {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AIStudyFlow::AssistantWakeLock")
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AikoCompanion::WakeLock")
                 .apply {
                     setReferenceCounted(false)
-                    acquire(10 * 60 * 1000L) // Safe bounded 10-min lease
+                    acquire(10 * 60 * 1000L)
                 }
         } catch (e: Exception) {
             Log.w(TAG, "WakeLock acquisition skipped", e)
@@ -343,7 +370,7 @@ class AssistantService : Service() {
                     getString(R.string.notification_channel_assistant),
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
-                    description = "Keeps AI Study Flow smart assistant active in the background"
+                    description = "Keeps Aiko Companion active for wake/sleep, TTS, and alerts"
                 }
                 manager.createNotificationChannel(channel)
             }
@@ -404,6 +431,13 @@ class AssistantService : Service() {
             }
         }
         batteryReceiver = null
+        packageReceiver?.let {
+            try {
+                unregisterReceiver(it)
+            } catch (_: Exception) {
+            }
+        }
+        packageReceiver = null
         try {
             if (wakeLock?.isHeld == true) wakeLock?.release()
         } catch (_: Exception) {

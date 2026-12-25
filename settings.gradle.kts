@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "AI Study Flow"
+rootProject.name = "Aiko Companion"
 
 include(":app")

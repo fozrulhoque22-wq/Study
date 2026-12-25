@@ -125,6 +125,42 @@ object DeviceControlHelper {
         }
     }
 
+    fun launchYouTube(context: Context): Result<String> {
+        val byPkg = tryLaunchPackage(context, "com.google.android.youtube", "YouTube")
+        return if (byPkg.isSuccess) byPkg else openUrl(context, "https://www.youtube.com")
+    }
+
+    fun launchChrome(context: Context, searchQuery: String = ""): Result<String> {
+        if (searchQuery.isNotBlank()) {
+            val url = "https://www.google.com/search?q=${Uri.encode(searchQuery.trim())}"
+            return try {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                    setPackage("com.android.chrome")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                AssistantStateBus.addLog("Chrome search: $searchQuery")
+                Result.success("Searching in Chrome: $searchQuery")
+            } catch (_: Exception) {
+                openUrl(context, url)
+            }
+        }
+        val byPkg = tryLaunchPackage(context, "com.android.chrome", "Chrome")
+        return if (byPkg.isSuccess) byPkg else openUrl(context, "https://www.google.com")
+    }
+
+    private fun tryLaunchPackage(context: Context, packageName: String, displayName: String): Result<String> =
+        try {
+            val launch = context.packageManager.getLaunchIntentForPackage(packageName)
+                ?: return Result.failure(NoSuchElementException("$displayName not installed"))
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(launch)
+            AssistantStateBus.addLog("Launched $displayName")
+            Result.success("Opened $displayName")
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+
     @SuppressLint("MissingPermission")
     fun endCurrentCall(context: Context): Result<String> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
@@ -142,14 +178,16 @@ object DeviceControlHelper {
             @Suppress("DEPRECATION")
             val ended = telecom.endCall()
             if (ended) {
-                AssistantStateBus.addLog("Ended active call")
-                Result.success("Call ended")
+                AssistantStateBus.addLog("Ended/declined call")
+                Result.success("Call declined / ended")
             } else {
-                Result.failure(IllegalStateException("No active call to end"))
+                Result.failure(IllegalStateException("No active or ringing call"))
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to end call", e)
             Result.failure(e)
         }
     }
+
+    fun declineIncomingCall(context: Context): Result<String> = endCurrentCall(context)
 }

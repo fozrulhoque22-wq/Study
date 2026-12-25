@@ -214,7 +214,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
     }
 
     val heroPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_study_hero) else null
-    val orbPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_assistant_orb) else null
+    val aikoPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_aiko_portrait) else null
 
     Box(
         modifier = Modifier
@@ -259,34 +259,35 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     modifier = Modifier
-                        .size(124.dp)
+                        .size(138.dp)
                         .clip(CircleShape)
                         .border(
-                            width = 1.5.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                            width = 2.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
                             shape = CircleShape,
                         ),
                 ) {
                     AsyncImage(
-                        model = R.drawable.img_assistant_orb,
-                        contentDescription = "AI Study Flow neural assistant orb",
-                        placeholder = orbPainter,
-                        error = orbPainter,
+                        model = R.drawable.img_aiko_portrait,
+                        contentDescription = "Aiko Companion anime portrait",
+                        placeholder = aikoPainter,
+                        error = aikoPainter,
                         contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(22.dp))
 
                 Text(
-                    text = "AI Study Flow",
+                    text = "Aiko Companion",
                     style = MaterialTheme.typography.displayMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = "& Smart Assistant",
+                    text = "Caring AI Study & Voice Partner",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center,
@@ -299,27 +300,27 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                     textAlign = TextAlign.Center,
                 )
 
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(26.dp))
 
                 FeatureRow(
                     icon = Icons.Rounded.AutoAwesome,
                     accent = MaterialTheme.colorScheme.primary,
-                    title = "Gemini Study Plans & Coding Mode",
-                    subtitle = "Daily/weekly schedules & syntax-highlighted code",
+                    title = "Animated Companion & Idea → Code",
+                    subtitle = "Custom caring persona, study plans & copyable code",
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 FeatureRow(
                     icon = Icons.Rounded.Mic,
                     accent = MaterialTheme.colorScheme.secondary,
                     title = "Voice Wake/Sleep & Hinglish TTS",
-                    subtitle = "Online listening or standby with app & screen control",
+                    subtitle = "Online listening or standby with YouTube & Chrome control",
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 FeatureRow(
                     icon = Icons.Rounded.BatteryChargingFull,
                     accent = MaterialTheme.colorScheme.tertiary,
-                    title = "Smart Battery, Calls & Alarms",
-                    subtitle = "Charger alerts, caller reader & Pomodoro timer",
+                    title = "Smart Battery, Calls & App Alerts",
+                    subtitle = "Charger TTS, caller announcer & notification reader",
                 )
             }
 

@@ -57,6 +57,46 @@ enum class TimerPreset(val label: String, val focusMinutes: Int, val breakMinute
     CUSTOM("Custom", 35, 5),
 }
 
+enum class CompanionPersona(
+    val label: String,
+    val tagline: String,
+    val instruction: String,
+) {
+    CARING(
+        label = "Caring",
+        tagline = "Warm, supportive & gentle",
+        instruction = "Speak like Aiko, a warm, caring, empathetic anime companion who gently checks on the user's energy, celebrates small wins, and uses natural affectionate Hinglish phrasing.",
+    ),
+    SENSEI(
+        label = "Study Sensei",
+        tagline = "Structured, sharp & motivating",
+        instruction = "Speak like Aiko Sensei, an encouraging yet focused study mentor who breaks tough concepts into crisp steps, mnemonics, and quick active-recall checks.",
+    ),
+    CHEERFUL(
+        label = "Cheerful",
+        tagline = "Playful, upbeat & energetic",
+        instruction = "Speak like cheerful Aiko, a bright upbeat best friend who keeps study and coding sessions fun, light, and full of positive momentum.",
+    ),
+    CALM(
+        label = "Calm",
+        tagline = "Peaceful, mindful & soothing",
+        instruction = "Speak like calm Aiko, a soft-spoken mindful companion who keeps stress low, breathes gently between topics, and uses concise soothing replies.",
+    );
+
+    companion object {
+        fun fromRaw(raw: String): CompanionPersona =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: CARING
+    }
+}
+
+enum class CompanionMood(val label: String) {
+    IDLE("Idle • Ready"),
+    LISTENING("Listening..."),
+    THINKING("Thinking..."),
+    SPEAKING("Speaking..."),
+    OFFLINE("Standby"),
+}
+
 @Keep
 @IgnoreExtraProperties
 data class StudyTask(
@@ -134,13 +174,22 @@ data class AssistantPreferences(
     val onlineMode: Boolean = true,
     val ttsEnabled: Boolean = true,
     val speechRate: Float = 1.0f,
+    val voicePitch: Float = 1.08f,
+    val voiceLocale: String = "hi-IN",
     val batteryAnnouncerEnabled: Boolean = true,
     val callerAnnouncerEnabled: Boolean = true,
     val notificationReaderEnabled: Boolean = false,
-    val wakePhrase: String = "wake up",
+    val packageAlertsEnabled: Boolean = true,
+    val wakePhrase: String = "hey aiko",
     val sleepPhrase: String = "go offline",
     val preferredModel: String = "gemini-4-hydrogen",
-)
+    val companionName: String = "Aiko",
+    val userNickname: String = "Dost",
+    val persona: String = CompanionPersona.CARING.name,
+    val customPersonaNote: String = "",
+) {
+    val personaEnum: CompanionPersona get() = CompanionPersona.fromRaw(persona)
+}
 
 data class TimerUiState(
     val preset: TimerPreset = TimerPreset.POMODORO,

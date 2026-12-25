@@ -183,20 +183,27 @@ class GeminiRepository {
         history: List<ChatMessage>,
         userMessage: String,
         mode: ChatMode,
-        preferredModel: String,
+        prefs: AssistantPreferences,
         screenContext: String? = null,
         onPartial: (String) -> Unit,
     ): String {
+        val personaBlock = buildString {
+            append("Your name is ${prefs.companionName}. Address the user warmly as ${prefs.userNickname}. ")
+            append(prefs.personaEnum.instruction)
+            if (prefs.customPersonaNote.isNotBlank()) {
+                append(" Additional persona guidance: ${prefs.customPersonaNote}")
+            }
+        }
         val systemPrompt = when (mode) {
             ChatMode.STUDY ->
-                "You are AI Study Flow, an encouraging, crisp study mentor. Explain clearly using structured bullets, mnemonics, and Hinglish-friendly warmth when helpful. Keep responses concise and actionable."
+                "$personaBlock Act as a supportive study companion and planner. Explain concepts clearly with bullets, quick checks, and warm Hinglish phrasing when helpful."
             ChatMode.CODING ->
-                "You are AI Study Flow Coding Assistant. Provide clean, production-grade code inside fenced markdown blocks (e.g. ```kotlin ... ```), brief complexity notes, and concise explanations."
+                "$personaBlock Act as an idea-to-code engineering partner. Turn ideas into clean, complete, runnable code inside fenced markdown blocks (e.g. ```kotlin ... ```), with brief architecture notes and concise explanations."
             ChatMode.VOICE ->
-                "You are a fast, natural smart voice assistant speaking in concise Hinglish (Roman Hindi + English mix) suitable for Text-to-Speech output. Reply in 1-3 short spoken sentences with no markdown symbols."
+                "$personaBlock Speak naturally in concise Hinglish (Roman Hindi + English mix) suitable for Text-to-Speech output. Reply in 1-3 short warm spoken sentences with zero markdown symbols."
         }
 
-        val primaryName = if (preferredModel == "gemini-3.5-flash-lite") "gemini-3.5-flash-lite" else "gemini-4-hydrogen"
+        val primaryName = if (prefs.preferredModel == "gemini-3.5-flash-lite") "gemini-3.5-flash-lite" else "gemini-4-hydrogen"
         val primaryLevel = if (primaryName == "gemini-3.5-flash-lite") ThinkingLevel.MINIMAL else ThinkingLevel.LOW
         val primary = createChatModel(primaryName, primaryLevel, systemPrompt)
         val fallback = createChatModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL, systemPrompt)

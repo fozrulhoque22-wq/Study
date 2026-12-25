@@ -174,6 +174,13 @@ private fun StudyFlowMainShell(
     var overlay by remember { mutableStateOf(OverlayScreen.NONE) }
     val snackbarHostState = remember { SnackbarHostState() }
     val feedback by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+    val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+
+    LaunchedEffect(prefs.speechRate, prefs.voicePitch, prefs.voiceLocale) {
+        TtsManager.setSpeechRate(prefs.speechRate)
+        TtsManager.setVoicePitch(prefs.voicePitch)
+        TtsManager.setLocalePreference(prefs.voiceLocale)
+    }
 
     LaunchedEffect(feedback) {
         feedback?.let { message ->

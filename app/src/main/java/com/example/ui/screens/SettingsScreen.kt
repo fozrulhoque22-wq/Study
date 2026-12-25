@@ -13,13 +13,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.VerifiedUser
+import com.example.data.CompanionPersona
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -67,6 +71,10 @@ fun SettingsScreen(
 
     var wakePhrase by remember(prefs.wakePhrase) { mutableStateOf(prefs.wakePhrase) }
     var sleepPhrase by remember(prefs.sleepPhrase) { mutableStateOf(prefs.sleepPhrase) }
+    var companionName by remember(prefs.companionName) { mutableStateOf(prefs.companionName) }
+    var userNickname by remember(prefs.userNickname) { mutableStateOf(prefs.userNickname) }
+    var selectedPersona by remember(prefs.persona) { mutableStateOf(prefs.personaEnum) }
+    var customNote by remember(prefs.customPersonaNote) { mutableStateOf(prefs.customPersonaNote) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -79,12 +87,78 @@ fun SettingsScreen(
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                 }
                 Column {
-                    Text("Settings & AI Key", style = MaterialTheme.typography.headlineMedium)
+                    Text("Settings & Persona", style = MaterialTheme.typography.headlineMedium)
                     Text(
                         text = userEmail.ifBlank { "Google Account Active" },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+        }
+
+        // Aiko Persona Customization Card
+        item {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Companion Persona", style = MaterialTheme.typography.titleLarge)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = companionName,
+                            onValueChange = { companionName = it },
+                            label = { Text("Companion name") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("persona_name_input"),
+                        )
+                        OutlinedTextField(
+                            value = userNickname,
+                            onValueChange = { userNickname = it },
+                            label = { Text("Your nickname") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("persona_nickname_input"),
+                        )
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(CompanionPersona.entries) { option ->
+                            FilterChip(
+                                selected = selectedPersona == option,
+                                onClick = { selectedPersona = option },
+                                label = { Text(option.label) },
+                                modifier = Modifier.testTag("persona_chip_${option.name.lowercase()}"),
+                            )
+                        }
+                    }
+                    Text(
+                        text = selectedPersona.tagline,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                    OutlinedTextField(
+                        value = customNote,
+                        onValueChange = { customNote = it },
+                        label = { Text("Custom vibe or study reminder note") },
+                        placeholder = { Text("e.g. Always remind me to drink water & stay calm") },
+                        maxLines = 2,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = {
+                            viewModel.setPersonaProfile(companionName, userNickname, selectedPersona, customNote)
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("save_persona_button"),
+                    ) {
+                        Text("Save Persona")
+                    }
                 }
             }
         }
@@ -170,6 +244,21 @@ fun SettingsScreen(
                     )
 
                     Column {
+                        Text("Voice Locale", style = MaterialTheme.typography.labelLarge)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("hi-IN" to "Hindi", "en-IN" to "Hinglish / IN", "en-US" to "English US").forEach { (tag, label) ->
+                                FilterChip(
+                                    selected = prefs.voiceLocale == tag,
+                                    onClick = { viewModel.setVoiceLocale(tag) },
+                                    label = { Text(label) },
+                                    modifier = Modifier.testTag("voice_locale_$tag"),
+                                )
+                            }
+                        }
+                    }
+
+                    Column {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -184,6 +273,24 @@ fun SettingsScreen(
                             value = prefs.speechRate,
                             onValueChange = { viewModel.setSpeechRate(it) },
                             valueRange = 0.7f..1.4f,
+                        )
+                    }
+
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text("Voice Pitch", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                String.format(Locale.US, "%.2fx", prefs.voicePitch),
+                                color = MaterialTheme.colorScheme.secondary,
+                            )
+                        }
+                        Slider(
+                            value = prefs.voicePitch,
+                            onValueChange = { viewModel.setVoicePitch(it) },
+                            valueRange = 0.8f..1.35f,
                         )
                     }
 
@@ -215,7 +322,7 @@ fun SettingsScreen(
                             onClick = {
                                 TtsManager.speak(
                                     context,
-                                    "Namaste! AI Study Flow assistant ready hai. Online aur Offline mode voice se switch kar sakte ho.",
+                                    "Namaste ${prefs.userNickname}! Main ${prefs.companionName} hoon. Online aur Offline mode voice se switch kar sakte ho.",
                                 )
                             },
                             modifier = Modifier
@@ -255,6 +362,12 @@ fun SettingsScreen(
                         subtitle = "Speak incoming app notifications aloud",
                         checked = prefs.notificationReaderEnabled,
                         onCheckedChange = { viewModel.setNotificationReaderEnabled(it) },
+                    )
+                    ToggleRow(
+                        title = "App Install / Uninstall Alerts",
+                        subtitle = "Announce newly installed or removed apps where Android permits",
+                        checked = prefs.packageAlertsEnabled,
+                        onCheckedChange = { viewModel.setPackageAlertsEnabled(it) },
                     )
 
                     Spacer(modifier = Modifier.height(4.dp))

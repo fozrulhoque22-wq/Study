@@ -1,7 +1,6 @@
 {
-  "name": "AI Study Flow",
-  "description": "AI Study Flow & Smart Assistant with study tasks, Gemini study planner, Pomodoro timer, voice wake/sleep background service, Hindi/Hinglish TTS, accessibility & notification tools, CameraX, and battery announcer.",
+  "name": "Aiko Companion",
+  "description": "Aiko Companion — animated 2D anime AI study & life assistant with voice wake/sleep, Hindi/Hinglish TTS, Gemini chat & idea-to-code generator, study planner, app/browser automation, package/battery/notification/call announcers, and OEM-aware permissions setup.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
-á

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -291,6 +292,57 @@ fun PermissionsScreen(onBack: () -> Unit) {
         }
 
         item {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                borderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.PhoneAndroid,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("OEM Background Restrictions Guide", style = MaterialTheme.typography.titleLarge)
+                    }
+                    Text(
+                        text = "Some Android brands stop background voice and package listeners when the screen turns off. Set Aiko Companion to Unrestricted:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OemTipRow("Xiaomi / Redmi / POCO (MIUI/HyperOS)", "Enable Autostart • Battery Saver → No restrictions")
+                    OemTipRow("Samsung (One UI)", "Battery → Unrestricted • Add to Never sleeping apps")
+                    OemTipRow("Oppo / Realme (ColorOS)", "Allow background activity • Enable Auto-launch")
+                    OemTipRow("Vivo / iQOO (FuntouchOS)", "Battery → High background power consumption")
+                    OemTipRow("OnePlus (OxygenOS)", "Battery → Don't optimize • Lock Aiko in Recents")
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Android limits Accessibility, Notification Listener, Call Screening, and install/uninstall broadcasts to active foreground services and user-approved settings.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    OutlinedButton(
+                        onClick = {
+                            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                data = Uri.parse("package:${context.packageName}")
+                            }
+                            context.startActivity(intent)
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("open_app_info_button"),
+                    ) {
+                        Text("Open App Battery & Info Settings")
+                    }
+                }
+            }
+        }
+
+        item {
             OutlinedButton(
                 onClick = { refreshTick++ },
                 modifier = Modifier.fillMaxWidth(),
@@ -300,6 +352,22 @@ fun PermissionsScreen(onBack: () -> Unit) {
                 Text("Refresh Permission Status")
             }
         }
+    }
+}
+
+@Composable
+private fun OemTipRow(brand: String, steps: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = brand,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = steps,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

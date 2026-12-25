@@ -62,8 +62,10 @@ import com.example.R
 import com.example.data.ChatMessage
 import com.example.data.ChatMode
 import com.example.data.UiState
+import com.example.service.AssistantStateBus
 import com.example.service.TtsManager
 import com.example.ui.AppViewModel
+import com.example.ui.components.AikoMiniAvatar
 import com.example.ui.components.GlassCard
 import com.example.ui.components.MessageSegment
 import com.example.ui.components.SyntaxHighlightedCodeBlock
@@ -76,6 +78,8 @@ fun AssistantChatScreen(viewModel: AppViewModel) {
     val streamingReply by viewModel.streamingReply.collectAsStateWithLifecycle()
     val isSending by viewModel.isChatSending.collectAsStateWithLifecycle()
     val chatError by viewModel.chatError.collectAsStateWithLifecycle()
+    val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+    val companionMood by AssistantStateBus.companionMood.collectAsStateWithLifecycle()
 
     var mode by remember { mutableStateOf(ChatMode.STUDY) }
     var inputText by remember { mutableStateOf("") }
@@ -128,26 +132,12 @@ fun AssistantChatScreen(viewModel: AppViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), CircleShape),
-                ) {
-                    AsyncImage(
-                        model = R.drawable.img_assistant_orb,
-                        contentDescription = "AI Assistant orb",
-                        placeholder = orbPainter,
-                        error = orbPainter,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+                AikoMiniAvatar(mood = companionMood, size = 44.dp)
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
-                    Text("AI Chat & Code", style = MaterialTheme.typography.titleLarge)
+                    Text("${prefs.companionName} Chat & Code", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = if (isSending) "Gemini thinking..." else "Study • Coding • Hinglish Voice",
+                        text = if (isSending) "${prefs.companionName} is thinking..." else "${prefs.personaEnum.label} • Study • Idea → Code",
                         style = MaterialTheme.typography.labelMedium,
                         color = if (isSending) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -178,10 +168,11 @@ fun AssistantChatScreen(viewModel: AppViewModel) {
                     ChatMode.CODING -> Icons.Rounded.Code
                     ChatMode.VOICE -> Icons.Rounded.Mic
                 }
+                val label = if (option == ChatMode.CODING) "Idea → Code" else option.label
                 FilterChip(
                     selected = mode == option,
                     onClick = { mode = option },
-                    label = { Text(option.label) },
+                    label = { Text(label) },
                     leadingIcon = {
                         Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
@@ -218,24 +209,15 @@ fun AssistantChatScreen(viewModel: AppViewModel) {
                                 .padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            AsyncImage(
-                                model = R.drawable.img_assistant_orb,
-                                contentDescription = null,
-                                placeholder = orbPainter,
-                                error = orbPainter,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(84.dp)
-                                    .clip(CircleShape),
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
+                            AikoMiniAvatar(mood = companionMood, size = 86.dp)
+                            Spacer(modifier = Modifier.height(14.dp))
                             Text(
-                                text = "Ask anything or switch to Coding mode",
+                                text = "Hi ${prefs.userNickname}! Main ${prefs.companionName} hoon.",
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Try: \"Explain Kirchhoff's law in Hinglish\" or \"Write Kotlin Dijkstra algorithm\"",
+                                text = "Try: \"Explain Kirchhoff's law in Hinglish\" or switch to Idea → Code for runnable Kotlin/Python snippets.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

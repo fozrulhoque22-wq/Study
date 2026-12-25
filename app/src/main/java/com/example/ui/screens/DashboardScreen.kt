@@ -77,6 +77,11 @@ import com.example.data.UiState
 import com.example.service.AssistantService
 import com.example.service.AssistantStateBus
 import com.example.ui.AppViewModel
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Public
+import com.example.service.DeviceControlHelper
+import com.example.service.TtsManager
+import com.example.ui.components.AikoHeroView
 import com.example.ui.components.GlassCard
 import com.example.ui.components.StatusPill
 import com.example.ui.components.priorityColor
@@ -93,6 +98,12 @@ fun DashboardScreen(
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val serviceRunning by AssistantStateBus.isServiceRunning.collectAsStateWithLifecycle()
     val assistantMode by AssistantStateBus.assistantMode.collectAsStateWithLifecycle()
+    val companionMood by AssistantStateBus.companionMood.collectAsStateWithLifecycle()
+    val isSpeaking by AssistantStateBus.isSpeaking.collectAsStateWithLifecycle()
+    val isListening by AssistantStateBus.isListening.collectAsStateWithLifecycle()
+    val voiceRms by AssistantStateBus.voiceRms.collectAsStateWithLifecycle()
+    val lastSpoken by AssistantStateBus.lastSpokenText.collectAsStateWithLifecycle()
+    val lastTranscript by AssistantStateBus.lastTranscript.collectAsStateWithLifecycle()
     val batteryPercent by AssistantStateBus.batteryPercent.collectAsStateWithLifecycle()
     val isCharging by AssistantStateBus.isCharging.collectAsStateWithLifecycle()
 
@@ -111,8 +122,13 @@ fun DashboardScreen(
     }
     val completedCount = remember(allTasks) { allTasks.count { it.completed } }
     val pendingMinutes = remember(allTasks) { allTasks.filter { !it.completed }.sumOf { it.estimatedMinutes } }
-
-    val heroPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_study_hero) else null
+    val effectiveNickname = prefs.userNickname.ifBlank { userName.substringBefore(' ').ifBlank { "Dost" } }
+    val effectiveSubtitle = when {
+        isSpeaking && lastSpoken.isNotBlank() -> lastSpoken
+        isListening && lastTranscript.isNotBlank() -> "Heard: $lastTranscript"
+        lastTranscript.isNotBlank() -> "Last heard: $lastTranscript"
+        else -> ""
+    }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -138,62 +154,23 @@ fun DashboardScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Hero Banner Card
+            // Animated Aiko Companion Hero Card
             item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp)),
-                ) {
-                    AsyncImage(
-                        model = R.drawable.img_study_hero,
-                        contentDescription = "Study Flow hero backdrop",
-                        placeholder = heroPainter,
-                        error = heroPainter,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 7.5f),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    0f to MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
-                                    0.65f to MaterialTheme.colorScheme.background.copy(alpha = 0.60f),
-                                    1f to Color.Transparent,
-                                ),
-                            ),
-                    )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                    ) {
-                        StatusPill(
-                            label = if (assistantMode == AssistantMode.ONLINE && prefs.onlineMode) "ASSISTANT ONLINE" else "STANDBY MODE",
-                            color = if (assistantMode == AssistantMode.ONLINE && prefs.onlineMode) {
-                                MaterialTheme.colorScheme.secondary
-                            } else {
-                                MaterialTheme.colorScheme.tertiary
-                            },
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = "Welcome back,\n${userName.substringBefore(' ').ifBlank { "Scholar" }}",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "$completedCount/${allTasks.size} done • ${pendingMinutes}m queued",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                AikoHeroView(
+                    companionName = prefs.companionName,
+                    userNickname = effectiveNickname,
+                    persona = prefs.personaEnum,
+                    mood = companionMood,
+                    isSpeaking = isSpeaking,
+                    isListening = isListening,
+                    voiceRms = voiceRms,
+                    lastSubtitle = effectiveSubtitle,
+                    tasksSummary = "$completedCount/${allTasks.size} done • ${pendingMinutes}m queued",
+                    onQuickGreet = {
+                        val greeting = "Namaste $effectiveNickname! Main ${prefs.companionName} hoon. Aaj study aur coding milkar rock karte hain!"
+                        TtsManager.speak(context, greeting)
+                    },
+                )
             }
 
             // Quick Assistant & Battery Control Card
@@ -293,6 +270,55 @@ fun DashboardScreen(
                                     .weight(1f)
                                     .clip(RoundedCornerShape(14.dp))
                                     .clickable { onNavigateToPermissions() },
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilterChip(
+                                selected = false,
+                                onClick = {
+                                    val res = DeviceControlHelper.launchYouTube(context)
+                                    viewModel.showFeedback(res.getOrElse { it.localizedMessage ?: "Could not open YouTube" })
+                                },
+                                label = { Text("YouTube") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("quick_youtube_chip"),
+                            )
+                            FilterChip(
+                                selected = false,
+                                onClick = {
+                                    val res = DeviceControlHelper.launchChrome(context)
+                                    viewModel.showFeedback(res.getOrElse { it.localizedMessage ?: "Could not open Chrome" })
+                                },
+                                label = { Text("Chrome") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("quick_chrome_chip"),
+                            )
+                            FilterChip(
+                                selected = assistantMode == AssistantMode.ONLINE,
+                                onClick = {
+                                    if (!serviceRunning) {
+                                        AssistantService.start(context)
+                                    } else {
+                                        val next = if (assistantMode == AssistantMode.ONLINE) AssistantMode.OFFLINE else AssistantMode.ONLINE
+                                        viewModel.setOnlineMode(next == AssistantMode.ONLINE)
+                                        AssistantService.setMode(context, next)
+                                    }
+                                },
+                                label = { Text(if (serviceRunning) "Wake" else "Start") },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(16.dp))
+                                },
+                                modifier = Modifier.testTag("quick_wake_chip"),
                             )
                         }
                     }
